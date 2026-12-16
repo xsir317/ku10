@@ -1,97 +1,883 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
-    <meta charset="utf-8">
-    <title>动态棋谱点这里</title>
-    <style>
-        body
-        {
-            font-family: "微软雅黑",Arial,Helvetica,sans-serif;
-            background-color: #EFEEF7;
-        }
-        h1,h2,h3{margin:0;}
-        p{font-size:14px;margin:0 0 5px 0;line-height:22px;}
-        ul,li,dt,dd,ol{list-style:none;padding:0;margin:0}
-        .main{/*width:1140px;margin:20px auto;*/overflow:hidden;}
-        .board_main
-        {
-            background:url('/images/board-0.png') 0 -3px no-repeat;
-            height:583px;
-            width:590px;
-            padding-top:3px;
-            user-select:none;
-            -moz-user-select: none;
-            -webkit-user-select: none;
-        }
-        .blank:hover
-        {
-            height:35px;
-            width:35px;
-            border:1px solid #fff
-        }
-        .black
-        {
-            background:url('/images/b.png') center center no-repeat;
-            color:white;
-        }
-        .white
-        {
-            background:url('/images/w.png') center center no-repeat;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" href="/favicon.ico" />
+  <title>动态棋谱 · 自由摆谱棋盘</title>
+  <style>
+    :root {
+      --bg: #f3f0e8;
+      --surface: #fbfaf7;
+      --surface-hover: #efeae0;
+      --border: rgba(31, 36, 33, 0.12);
+      --text: #1f2421;
+      --text-muted: rgba(31, 36, 33, 0.58);
+      --primary: #2f5d50;
+      --primary-hover: #254b40;
+      --primary-text: #f7f6f2;
+      --accent: #c0483e;
+      --shadow-board: 0 18px 45px -15px rgba(24, 24, 27, 0.25), 0 4px 12px -2px rgba(24, 24, 27, 0.08);
+      --shadow-card: 0 4px 20px -2px rgba(24, 24, 27, 0.06), 0 1px 3px rgba(24, 24, 27, 0.04);
+      --board-wood-light: #e5c486;
+      --board-wood-mid: #d9b16a;
+      --board-wood-dark: #c99d52;
+      --board-line: #433422;
+      --board-coord: #63513a;
+    }
 
-        .row
-        {
-            height:37px;
-            width:556px;
-            margin-left:5px;
-            overflow:hidden;
-        }
-        .row div
-        {
-            font-family:Arial;
-            height:37px;
-            width:37px;
-            float:left;
-            line-height:37px;
-            text-align:center;
-            font-weight:bold;
-            font-size:18px;
-            cursor:pointer;
-            overflow:hidden;
-        }
-        .char{
-            background:#EDD674;
-            color:#195AFF;
-        }
-        .controlbar{width: 550px;}
-        .controlbar input{margin-left:25px;}
-    </style>
+    [data-theme="dark"] {
+      --bg: #131615;
+      --surface: #1a1d1c;
+      --surface-hover: #252927;
+      --border: rgba(232, 230, 225, 0.12);
+      --text: #e8e6e1;
+      --text-muted: rgba(232, 230, 225, 0.56);
+      --primary: #58a68d;
+      --primary-hover: #6ab59d;
+      --primary-text: #0e1714;
+      --accent: #e06c62;
+      --shadow-board: 0 18px 45px -12px rgba(0, 0, 0, 0.55), 0 4px 12px -2px rgba(0, 0, 0, 0.35);
+      --shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.3);
+      --board-wood-light: #d6b273;
+      --board-wood-mid: #c69f5c;
+      --board-wood-dark: #b48a46;
+      --board-line: #332617;
+      --board-coord: #54432e;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", Inter, system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      min-height: 100dvh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .topbar {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--primary);
+      color: var(--primary-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-card);
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      box-shadow: var(--shadow-card);
+      white-space: nowrap;
+    }
+
+    .stone-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+    }
+
+    .stone-dot.black {
+      background: radial-gradient(circle at 32% 32%, #555961, #151719);
+    }
+
+    .stone-dot.white {
+      background: radial-gradient(circle at 32% 32%, #ffffff, #d7d0c4);
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .board-stage {
+      flex: 1 1 auto;
+      width: 100%;
+      max-width: 680px;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    canvas {
+      display: block;
+      border-radius: 12px;
+      box-shadow: var(--shadow-board);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .controls {
+      width: 100%;
+      max-width: 680px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 10px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    button, .link-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+
+    button:hover:not(:disabled), .link-btn:hover {
+      background: var(--surface-hover);
+    }
+
+    button:active:not(:disabled), .link-btn:active {
+      transform: scale(0.97);
+    }
+
+    button:disabled {
+      opacity: 0.36;
+      cursor: not-allowed;
+    }
+
+    button.icon-btn {
+      width: 34px;
+      padding: 0;
+    }
+
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-text);
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    button.active {
+      background: var(--surface-hover);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .hint-bar {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      padding: 0 2px;
+    }
+
+    .toast {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: var(--text);
+      color: var(--bg);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 50;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 540px) {
+      .app {
+        padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
+        gap: 8px;
+      }
+      .brand-sub, .hint-desktop {
+        display: none;
+      }
+      .controls {
+        padding: 7px 8px;
+        justify-content: center;
+      }
+      button {
+        height: 32px;
+        padding: 0 9px;
+        font-size: 12px;
+      }
+      button.icon-btn {
+        width: 32px;
+      }
+    }
+  </style>
 </head>
 <body>
-<div class="main">
-    <div class="board_main" id="active_board">loading...</div>
-</div>
-<script src="https://code.bdstatic.com/npm/jquery@1.12.4/dist/jquery.min.js"></script>
-<script type="text/javascript">
-if (typeof jQuery == 'undefined') {
-    document.write(unescape("%3Cscript src='https://cdn.bootcdn.net/ajax/libs/jquery/1.12.4/jquery.min.js' type='text/javascript'%3E%3C/script%3E"));
-}
-</script>
-<script src="/js/board.js" type="text/javascript"></script>
-<script type="text/javascript">
-    $(document).ready(function(){
-        let board_object = $('#active_board');
-        let game_record = window.location.hash;
-        if(game_record.charAt(0) == '#')
-        {
-            game_record = game_record.substr(1);
-            if(!game_record.match(/^[a-f0-9]+$/) || game_record.length % 2 != 0)
-            {
-                game_record = '';
-            }
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">棋</div>
+        <div class="brand-text">
+          <div class="brand-title">动态棋谱</div>
+          <div class="brand-sub">坐标实时保存在 URL # 后 · 复制链接即分享</div>
+        </div>
+      </div>
+
+      <div class="status-group">
+        <div class="pill" title="下一手与当前手数">
+          <span id="nextDot" class="stone-dot black"></span>
+          <span id="stepText" class="mono">0 / 0</span>
+          <span id="lastCoordText" class="mono" style="color: var(--text-muted);"></span>
+        </div>
+        <button id="themeBtn" class="icon-btn" type="button" title="切换浅色/深色主题" aria-label="切换主题">
+          <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="boardStage" class="board-stage">
+      <canvas id="boardCanvas" aria-label="15路五子棋盘"></canvas>
+    </main>
+
+    <section class="controls" aria-label="棋谱控制栏">
+      <div class="btn-group">
+        <button id="btnFirst" type="button" title="回到开局 (Home)">|&lt;&lt;</button>
+        <button id="btnPrev" type="button" title="前一手 / 悔棋 (← 或 右键)">&lt; 前一手</button>
+        <button id="btnNext" type="button" title="后一手 (→)">后一手 &gt;</button>
+        <button id="btnEnd" type="button" title="跳到最后一手 (End)">&gt;&gt;|</button>
+      </div>
+
+      <div class="btn-group">
+        <button id="btnNumbers" type="button" class="active" title="显示或隐藏手数">手数</button>
+        <button id="btnRestore" type="button" title="恢复打开页面时的初始棋谱">恢复</button>
+        <button id="btnClear" type="button" title="清空当前棋盘">清空</button>
+        <button id="btnCopy" type="button" class="primary" title="复制当前棋谱链接">复制链接</button>
+      </div>
+    </section>
+
+    <footer class="hint-bar">
+      <span class="hint-desktop">左键落子 · 右键悔棋 · 键盘 ← / → 翻步</span>
+      <span id="hashPreview" class="mono" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:60%;"></span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const BOARD_SIZE = 15;
+      const CELL_SIZE = 38;
+      const PADDING = 42;
+      const LOGICAL_SIZE = CELL_SIZE * (BOARD_SIZE - 1) + PADDING * 2; // 616
+      const THEME_KEY = 'ku10-board-theme';
+
+      const canvas = document.getElementById('boardCanvas');
+      const stage = document.getElementById('boardStage');
+      const ctx = canvas.getContext('2d');
+
+      const nextDot = document.getElementById('nextDot');
+      const stepText = document.getElementById('stepText');
+      const lastCoordText = document.getElementById('lastCoordText');
+      const hashPreview = document.getElementById('hashPreview');
+      const toastEl = document.getElementById('toast');
+
+      const btnFirst = document.getElementById('btnFirst');
+      const btnPrev = document.getElementById('btnPrev');
+      const btnNext = document.getElementById('btnNext');
+      const btnEnd = document.getElementById('btnEnd');
+      const btnNumbers = document.getElementById('btnNumbers');
+      const btnRestore = document.getElementById('btnRestore');
+      const btnClear = document.getElementById('btnClear');
+      const btnCopy = document.getElementById('btnCopy');
+      const themeBtn = document.getElementById('themeBtn');
+      const themeIcon = document.getElementById('themeIcon');
+
+      // State: moves is the full recorded branch (endgame), cursor is current step count (0..moves.length)
+      let initialMoves = [];
+      let moves = [];
+      let cursor = 0;
+      let showNumbers = true;
+      let hoverCoord = null;
+      let toastTimer = null;
+
+      function parseHash(rawHash) {
+        const clean = (rawHash || '').replace(/^#/, '').trim().toLowerCase();
+        if (!clean || clean.length % 2 !== 0 || !/^[0-9a-f]+$/.test(clean)) {
+          return [];
         }
-        new board(board_object,game_record);
-    });
-</script>
+        const parsed = [];
+        const used = new Set();
+        for (let i = 0; i < clean.length; i += 2) {
+          const x = parseInt(clean[i], 16);
+          const y = parseInt(clean[i + 1], 16);
+          if (x >= 1 && x <= BOARD_SIZE && y >= 1 && y <= BOARD_SIZE) {
+            const key = x + ',' + y;
+            if (!used.has(key)) {
+              used.add(key);
+              parsed.push({ x, y });
+            }
+          }
+        }
+        return parsed;
+      }
+
+      function encodeMoves(list) {
+        return list.map(m => m.x.toString(16) + m.y.toString(16)).join('');
+      }
+
+      function formatCoord(move) {
+        return String.fromCharCode(64 + move.x) + move.y;
+      }
+
+      function getCurrentHashString() {
+        return encodeMoves(moves.slice(0, cursor));
+      }
+
+      function syncUrlHash() {
+        const code = getCurrentHashString();
+        const target = code ? '#' + code : window.location.pathname + window.location.search;
+        if ((code ? '#' + code : '') !== window.location.hash) {
+          try {
+            window.history.replaceState(null, '', target);
+          } catch (_) {
+            window.location.hash = code;
+          }
+        }
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+      }
+
+      function getThemeColors() {
+        const s = getComputedStyle(document.documentElement);
+        return {
+          woodLight: s.getPropertyValue('--board-wood-light').trim() || '#e5c486',
+          woodMid: s.getPropertyValue('--board-wood-mid').trim() || '#d9b16a',
+          woodDark: s.getPropertyValue('--board-wood-dark').trim() || '#c99d52',
+          line: s.getPropertyValue('--board-line').trim() || '#433422',
+          coord: s.getPropertyValue('--board-coord').trim() || '#63513a',
+        };
+      }
+
+      function drawWoodTexture(colors) {
+        const bgGrad = ctx.createLinearGradient(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
+        bgGrad.addColorStop(0, colors.woodLight);
+        bgGrad.addColorStop(0.52, colors.woodMid);
+        bgGrad.addColorStop(1, colors.woodDark);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
+
+        ctx.save();
+        for (let i = 0; i < 36; i++) {
+          const y = (i / 36) * LOGICAL_SIZE;
+          const wave = Math.sin(i * 0.7) * 6;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.bezierCurveTo(
+            LOGICAL_SIZE * 0.33, y + wave,
+            LOGICAL_SIZE * 0.66, y - wave * 0.8,
+            LOGICAL_SIZE, y + wave * 0.4
+          );
+          ctx.strokeStyle = i % 3 === 0 ? 'rgba(110, 68, 22, 0.045)' : 'rgba(255, 244, 214, 0.04)';
+          ctx.lineWidth = 1.5 + (i % 4);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 250, 235, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(1, LOGICAL_SIZE - 1);
+        ctx.lineTo(1, 1);
+        ctx.lineTo(LOGICAL_SIZE - 1, 1);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(67, 45, 18, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(LOGICAL_SIZE - 1, 1);
+        ctx.lineTo(LOGICAL_SIZE - 1, LOGICAL_SIZE - 1);
+        ctx.lineTo(1, LOGICAL_SIZE - 1);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawStone(x, y, color, radius, alpha) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        ctx.beginPath();
+        ctx.arc(x + 1.8, y + 2.4, radius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(32, 20, 8, 0.32)';
+        ctx.fill();
+
+        const grad = ctx.createRadialGradient(
+          x - radius * 0.32, y - radius * 0.32, radius * 0.1,
+          x, y, radius * 1.05
+        );
+        if (color === 'black') {
+          grad.addColorStop(0, '#555961');
+          grad.addColorStop(0.35, '#25282c');
+          grad.addColorStop(1, '#0c0d0f');
+        } else {
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.62, '#f4f0e6');
+          grad.addColorStop(1, '#d3cbbd');
+        }
+
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.lineWidth = 0.8;
+        ctx.strokeStyle = color === 'black' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(67, 52, 34, 0.24)';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawBoard() {
+        const colors = getThemeColors();
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+
+        drawWoodTexture(colors);
+
+        const gridStart = PADDING;
+        const gridEnd = PADDING + (BOARD_SIZE - 1) * CELL_SIZE;
+
+        ctx.strokeStyle = colors.line;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(gridStart, gridStart, gridEnd - gridStart, gridEnd - gridStart);
+
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        for (let i = 1; i < BOARD_SIZE - 1; i++) {
+          const pos = gridStart + i * CELL_SIZE;
+          ctx.moveTo(gridStart, pos);
+          ctx.lineTo(gridEnd, pos);
+          ctx.moveTo(pos, gridStart);
+          ctx.lineTo(pos, gridEnd);
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = colors.coord;
+        ctx.font = '600 12px "Inter", "PingFang SC", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i < BOARD_SIZE; i++) {
+          const pos = gridStart + i * CELL_SIZE;
+          ctx.fillText(String(BOARD_SIZE - i), 16, pos);
+          ctx.fillText(String.fromCharCode(65 + i), pos, LOGICAL_SIZE - 16);
+        }
+
+        const stars = [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]];
+        ctx.fillStyle = colors.line;
+        stars.forEach(([r, c]) => {
+          ctx.beginPath();
+          ctx.arc(gridStart + c * CELL_SIZE, gridStart + r * CELL_SIZE, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        const visibleMoves = moves.slice(0, cursor);
+        const stoneRadius = CELL_SIZE * 0.46;
+        const nextColor = cursor % 2 === 0 ? 'black' : 'white';
+
+        if (hoverCoord) {
+          const occupied = visibleMoves.some(m => m.x === hoverCoord.x && m.y === hoverCoord.y);
+          if (!occupied) {
+            const px = gridStart + (hoverCoord.x - 1) * CELL_SIZE;
+            const py = gridStart + (BOARD_SIZE - hoverCoord.y) * CELL_SIZE;
+            drawStone(px, py, nextColor, stoneRadius, 0.45);
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(px, py, stoneRadius + 1.5, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(192, 72, 62, 0.55)';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        visibleMoves.forEach((move, idx) => {
+          const px = gridStart + (move.x - 1) * CELL_SIZE;
+          const py = gridStart + (BOARD_SIZE - move.y) * CELL_SIZE;
+          const color = idx % 2 === 0 ? 'black' : 'white';
+          const isLast = idx === visibleMoves.length - 1;
+
+          drawStone(px, py, color, stoneRadius, 1);
+
+          if (showNumbers) {
+            const num = idx + 1;
+            const fontSize = num >= 100 ? 10.5 : num >= 10 ? 12 : 13;
+            ctx.font = `700 ${fontSize}px "Inter", system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            if (isLast) {
+              ctx.fillStyle = color === 'black' ? '#ff7b72' : '#c0483e';
+            } else {
+              ctx.fillStyle = color === 'black' ? '#f3f1ea' : '#1f2421';
+            }
+            ctx.fillText(String(num), px, py + 0.5);
+          }
+
+          if (isLast) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(px, py, stoneRadius - 2.2, 0, Math.PI * 2);
+            ctx.strokeStyle = color === 'black' ? 'rgba(255, 123, 114, 0.88)' : 'rgba(192, 72, 62, 0.85)';
+            ctx.lineWidth = 1.7;
+            ctx.stroke();
+            ctx.restore();
+          }
+        });
+      }
+
+      function updateUI() {
+        const nextColor = cursor % 2 === 0 ? 'black' : 'white';
+        nextDot.className = 'stone-dot ' + nextColor;
+        stepText.textContent = `${cursor} / ${moves.length}`;
+        lastCoordText.textContent = cursor > 0 ? '· ' + formatCoord(moves[cursor - 1]) : '';
+
+        btnFirst.disabled = cursor === 0;
+        btnPrev.disabled = cursor === 0;
+        btnNext.disabled = cursor >= moves.length;
+        btnEnd.disabled = cursor >= moves.length;
+        btnClear.disabled = moves.length === 0;
+        btnRestore.disabled = initialMoves.length === 0 && moves.length === 0;
+        btnNumbers.classList.toggle('active', showNumbers);
+
+        const code = getCurrentHashString();
+        hashPreview.textContent = code ? '#' + code : '空棋盘';
+      }
+
+      function render(updateUrl = true) {
+        if (updateUrl) syncUrlHash();
+        updateUI();
+        drawBoard();
+      }
+
+      function resizeCanvas() {
+        const rect = stage.getBoundingClientRect();
+        const cssSize = Math.floor(Math.min(rect.width, rect.height));
+        if (cssSize <= 20) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        canvas.style.width = cssSize + 'px';
+        canvas.style.height = cssSize + 'px';
+        canvas.width = Math.round(cssSize * dpr);
+        canvas.height = Math.round(cssSize * dpr);
+
+        const scale = (cssSize / LOGICAL_SIZE) * dpr;
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        drawBoard();
+      }
+
+      function getCoordFromEvent(e) {
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width) return null;
+        const scale = rect.width / LOGICAL_SIZE;
+        const x = (e.clientX - rect.left) / scale;
+        const y = (e.clientY - rect.top) / scale;
+        const bx = Math.round((x - PADDING) / CELL_SIZE) + 1;
+        const by = BOARD_SIZE - Math.round((y - PADDING) / CELL_SIZE);
+        if (bx >= 1 && bx <= BOARD_SIZE && by >= 1 && by <= BOARD_SIZE) {
+          return { x: bx, y: by };
+        }
+        return null;
+      }
+
+      function placeStone(coord) {
+        const active = moves.slice(0, cursor);
+        if (active.some(m => m.x === coord.x && m.y === coord.y)) return;
+        moves = active.concat([coord]);
+        cursor = moves.length;
+        render(true);
+      }
+
+      function stepPrev() {
+        if (cursor > 0) {
+          cursor -= 1;
+          render(true);
+        }
+      }
+
+      function stepNext() {
+        if (cursor < moves.length) {
+          cursor += 1;
+          render(true);
+        }
+      }
+
+      function goFirst() {
+        if (cursor !== 0) {
+          cursor = 0;
+          render(true);
+        }
+      }
+
+      function goEnd() {
+        if (cursor !== moves.length) {
+          cursor = moves.length;
+          render(true);
+        }
+      }
+
+      function restoreInitial() {
+        moves = initialMoves.slice();
+        cursor = moves.length;
+        render(true);
+        showToast(moves.length ? '已恢复初始棋谱' : '已恢复为空棋盘');
+      }
+
+      function clearBoard() {
+        moves = [];
+        cursor = 0;
+        render(true);
+      }
+
+      async function copyShareUrl() {
+        syncUrlHash();
+        const url = window.location.href;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(url);
+          } else {
+            throw new Error('fallback');
+          }
+          showToast('分享链接已复制');
+        } catch (_) {
+          const input = document.createElement('textarea');
+          input.value = url;
+          input.style.position = 'fixed';
+          input.style.opacity = '0';
+          document.body.appendChild(input);
+          input.select();
+          try {
+            document.execCommand('copy');
+            showToast('分享链接已复制');
+          } catch (err) {
+            showToast('复制失败，请直接复制地址栏');
+          }
+          document.body.removeChild(input);
+        }
+      }
+
+      function applyTheme(theme) {
+        const isDark = theme === 'dark';
+        document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+        themeIcon.innerHTML = isDark
+          ? '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>'
+          : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
+        try {
+          localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+        } catch (_) {}
+        drawBoard();
+      }
+
+      // Events
+      canvas.addEventListener('click', (e) => {
+        const coord = getCoordFromEvent(e);
+        if (coord) placeStone(coord);
+      });
+
+      canvas.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        stepPrev();
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        const coord = getCoordFromEvent(e);
+        if (coord?.x !== hoverCoord?.x || coord?.y !== hoverCoord?.y) {
+          hoverCoord = coord;
+          drawBoard();
+        }
+      });
+
+      canvas.addEventListener('pointerleave', () => {
+        if (hoverCoord) {
+          hoverCoord = null;
+          drawBoard();
+        }
+      });
+
+      btnFirst.addEventListener('click', goFirst);
+      btnPrev.addEventListener('click', stepPrev);
+      btnNext.addEventListener('click', stepNext);
+      btnEnd.addEventListener('click', goEnd);
+      btnRestore.addEventListener('click', restoreInitial);
+      btnClear.addEventListener('click', clearBoard);
+      btnCopy.addEventListener('click', copyShareUrl);
+      btnNumbers.addEventListener('click', () => {
+        showNumbers = !showNumbers;
+        render(false);
+      });
+
+      themeBtn.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme');
+        applyTheme(current === 'dark' ? 'light' : 'dark');
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); stepPrev(); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); stepNext(); }
+        else if (e.key === 'Home') { e.preventDefault(); goFirst(); }
+        else if (e.key === 'End') { e.preventDefault(); goEnd(); }
+      });
+
+      window.addEventListener('hashchange', () => {
+        const incoming = parseHash(window.location.hash);
+        if (encodeMoves(incoming) !== getCurrentHashString()) {
+          moves = incoming;
+          cursor = incoming.length;
+          render(false);
+        }
+      });
+
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(resizeCanvas).observe(stage);
+      }
+      window.addEventListener('resize', resizeCanvas);
+
+      // Init
+      let savedTheme = null;
+      try { savedTheme = localStorage.getItem(THEME_KEY); } catch (_) {}
+      if (!savedTheme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        savedTheme = 'dark';
+      }
+      applyTheme(savedTheme || 'light');
+
+      initialMoves = parseHash(window.location.hash);
+      moves = initialMoves.slice();
+      cursor = moves.length;
+      resizeCanvas();
+      render(false);
+    })();
+  </script>
 </body>
 </html>

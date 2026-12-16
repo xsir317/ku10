@@ -19,7 +19,8 @@
   - `AnalysisModal.vue`: 内嵌式研究推演组件。
   - `PlayerControls.vue`: 播放器控制栏，支持进度条跳转、倍速切换等。
   - `ChatList.vue` & `LessonList.vue`: 消息记录与课程导航列表。
-- **`public/`**: 存放静态资源，包括 `json/`（课程数据）、`images/`（图标）和 `trans.json`（课程清单）。
+- **`public/`**: 存放静态资源，包括 `json/`（课程数据）、`favicon.ico` 和 `trans.json`（课程清单）。
+- **`board.html`**: 独立无依赖的轻量网页棋盘，落子坐标保存在 URL `#` 后，复制链接即可分享。
 
 ## 3. 开发与构建步骤
 

@@ -9,6 +9,14 @@ export default defineConfig({
       '@': resolve(import.meta.dirname, 'src')
     }
   },
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(import.meta.dirname, 'index.html'),
+        board: resolve(import.meta.dirname, 'board.html')
+      }
+    }
+  },
   server: {
     port: 3000
   }

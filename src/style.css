@@ -3,11 +3,159 @@
 @tailwind utilities;
 
 :root {
-  --board-bg: #edd674;
+  --board-wood-light: #e5c486;
+  --board-wood-mid: #d9b16a;
+  --board-wood-dark: #c99d52;
+  --board-line: #433422;
+  --board-coord: #63513a;
+  --app-surface-subtle: rgba(251, 250, 247, 0.82);
 }
 
-body {
-  background-color: #f3f4f6;
-  margin: 0;
-  font-family: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+[data-theme="renju-dark"] {
+  --board-wood-light: #d6b273;
+  --board-wood-mid: #c69f5c;
+  --board-wood-dark: #b48a46;
+  --board-line: #332617;
+  --board-coord: #54432e;
+  --app-surface-subtle: rgba(26, 29, 28, 0.84);
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: oklch(var(--b2));
+    color: oklch(var(--bc));
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", Inter, system-ui, -apple-system, sans-serif;
+  }
+}
+
+/* Custom sleek scrollbars */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(var(--bc) / 0.18) transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: oklch(var(--bc) / 0.16);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: oklch(var(--bc) / 0.28);
+}
+
+/* Custom range slider polish for cross-browser consistency */
+.renju-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.renju-range:focus {
+  outline: none;
+}
+
+.renju-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    oklch(var(--p)) 0%,
+    oklch(var(--p)) var(--range-progress, 0%),
+    oklch(var(--bc) / 0.14) var(--range-progress, 0%),
+    oklch(var(--bc) / 0.14) 100%
+  );
+}
+
+.renju-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  width: 16px;
+  margin-top: -5px;
+  border-radius: 9999px;
+  background: oklch(var(--p));
+  border: 2.5px solid oklch(var(--b1));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.renju-range:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 4px oklch(var(--p) / 0.16);
+}
+
+.renju-range::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: oklch(var(--bc) / 0.14);
+}
+
+.renju-range::-moz-range-progress {
+  height: 6px;
+  border-radius: 9999px;
+  background: oklch(var(--p));
+}
+
+.renju-range::-moz-range-thumb {
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: oklch(var(--p));
+  border: 2.5px solid oklch(var(--b1));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  transition: transform 0.15s ease;
+}
+
+.renju-range:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Compact layout for short landscape mobile screens (e.g. phone rotated horizontally) */
+@media (max-height: 500px) and (min-width: 640px) {
+  .app-header {
+    height: 2.5rem !important;
+  }
+
+  .board-stage {
+    padding: 0.5rem !important;
+    gap: 0.375rem !important;
+  }
+
+  .controls-card {
+    padding: 0.375rem 0.75rem !important;
+    border-radius: 0.75rem !important;
+  }
+
+  .controls-root {
+    gap: 0.25rem !important;
+  }
+
+  .play-btn {
+    height: 2rem !important;
+    width: 2rem !important;
+    min-height: 2rem !important;
+  }
 }

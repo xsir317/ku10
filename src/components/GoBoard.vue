@@ -9,6 +9,14 @@ const props = defineProps({
   interactive: {
     type: Boolean,
     default: false
+  },
+  nextColor: {
+    type: String,
+    default: 'black'
+  },
+  showNumbers: {
+    type: Boolean,
+    default: true
   }
 })
 
@@ -16,156 +24,297 @@ const emit = defineEmits(['place-stone', 'undo'])
 
 const canvasRef = ref(null)
 const containerRef = ref(null)
+const hoverCoord = ref(null)
+
 let ctx = null
+let resizeObserver = null
+let themeObserver = null
+let currentCssSize = 0
 
 const BOARD_SIZE = 15
-const CELL_SIZE = 37
-const PADDING = 30 // 增加边距以容纳坐标
+const CELL_SIZE = 38
+const PADDING = 42
+const LOGICAL_SIZE = CELL_SIZE * (BOARD_SIZE - 1) + PADDING * 2 // 616
+
+const getThemeColors = () => {
+  const styles = getComputedStyle(document.documentElement)
+  return {
+    woodLight: styles.getPropertyValue('--board-wood-light').trim() || '#e5c486',
+    woodMid: styles.getPropertyValue('--board-wood-mid').trim() || '#d9b16a',
+    woodDark: styles.getPropertyValue('--board-wood-dark').trim() || '#c99d52',
+    line: styles.getPropertyValue('--board-line').trim() || '#433422',
+    coord: styles.getPropertyValue('--board-coord').trim() || '#63513a',
+  }
+}
+
+const drawWoodTexture = (colors) => {
+  // Base warm kaya-wood diagonal gradient
+  const bgGrad = ctx.createLinearGradient(0, 0, LOGICAL_SIZE, LOGICAL_SIZE)
+  bgGrad.addColorStop(0, colors.woodLight)
+  bgGrad.addColorStop(0.52, colors.woodMid)
+  bgGrad.addColorStop(1, colors.woodDark)
+  ctx.fillStyle = bgGrad
+  ctx.fillRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE)
+
+  // Subtle deterministic wood grain streaks
+  ctx.save()
+  for (let i = 0; i < 36; i++) {
+    const y = (i / 36) * LOGICAL_SIZE
+    const wave = Math.sin(i * 0.7) * 6
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.bezierCurveTo(
+      LOGICAL_SIZE * 0.33, y + wave,
+      LOGICAL_SIZE * 0.66, y - wave * 0.8,
+      LOGICAL_SIZE, y + wave * 0.4
+    )
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(110, 68, 22, 0.045)' : 'rgba(255, 244, 214, 0.04)'
+    ctx.lineWidth = 1.5 + (i % 4)
+    ctx.stroke()
+  }
+  ctx.restore()
+
+  // Subtle crafted board bevel edges
+  ctx.save()
+  ctx.strokeStyle = 'rgba(255, 250, 235, 0.35)'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(1, LOGICAL_SIZE - 1)
+  ctx.lineTo(1, 1)
+  ctx.lineTo(LOGICAL_SIZE - 1, 1)
+  ctx.stroke()
+
+  ctx.strokeStyle = 'rgba(67, 45, 18, 0.25)'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(LOGICAL_SIZE - 1, 1)
+  ctx.lineTo(LOGICAL_SIZE - 1, LOGICAL_SIZE - 1)
+  ctx.lineTo(1, LOGICAL_SIZE - 1)
+  ctx.stroke()
+  ctx.restore()
+}
+
+const drawStone = (x, y, color, radius, alpha = 1) => {
+  ctx.save()
+  ctx.globalAlpha = alpha
+
+  // Soft realistic drop shadow
+  ctx.beginPath()
+  ctx.arc(x + 1.8, y + 2.4, radius, 0, Math.PI * 2)
+  ctx.fillStyle = 'rgba(32, 20, 8, 0.32)'
+  ctx.fill()
+
+  // Stone body gradient
+  const grad = ctx.createRadialGradient(
+    x - radius * 0.32,
+    y - radius * 0.32,
+    radius * 0.1,
+    x,
+    y,
+    radius * 1.05
+  )
+
+  if (color === 'black') {
+    grad.addColorStop(0, '#555961')
+    grad.addColorStop(0.35, '#25282c')
+    grad.addColorStop(1, '#0c0d0f')
+  } else {
+    grad.addColorStop(0, '#ffffff')
+    grad.addColorStop(0.62, '#f4f0e6')
+    grad.addColorStop(1, '#d3cbbd')
+  }
+
+  ctx.beginPath()
+  ctx.arc(x, y, radius, 0, Math.PI * 2)
+  ctx.fillStyle = grad
+  ctx.fill()
+
+  // Crisp edge rim for definition
+  ctx.lineWidth = 0.8
+  ctx.strokeStyle = color === 'black'
+    ? 'rgba(255, 255, 255, 0.1)'
+    : 'rgba(67, 52, 34, 0.24)'
+  ctx.stroke()
+
+  ctx.restore()
+}
 
 const drawBoard = () => {
-  if (!ctx) return
-  
-  // 重置 transform 以便清空整个画布
+  if (!ctx || !canvasRef.value) return
+
+  const colors = getThemeColors()
+
   ctx.save()
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, canvasRef.value.width, canvasRef.value.height)
   ctx.restore()
 
-  // 绘制棋盘背景
-  const totalSize = CELL_SIZE * BOARD_SIZE + PADDING * 2
-  ctx.fillStyle = '#edd674'
-  ctx.fillRect(0, 0, totalSize, totalSize)
+  drawWoodTexture(colors)
 
-  // 绘制坐标文字设置
-  ctx.fillStyle = '#444'
-  ctx.font = 'bold 14px Arial'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
+  const gridStart = PADDING
+  const gridEnd = PADDING + (BOARD_SIZE - 1) * CELL_SIZE
 
-  // 绘制网格
-  ctx.strokeStyle = '#000'
-  ctx.lineWidth = 1
+  // Outer border (slightly heavier)
+  ctx.strokeStyle = colors.line
+  ctx.lineWidth = 1.5
+  ctx.strokeRect(gridStart, gridStart, gridEnd - gridStart, gridEnd - gridStart)
+
+  // Inner grid lines
+  ctx.lineWidth = 0.9
   ctx.beginPath()
-
-  for (let i = 0; i < BOARD_SIZE; i++) {
-    const offset = PADDING + CELL_SIZE / 2 + i * CELL_SIZE
-    
-    // 横线
-    ctx.moveTo(PADDING + CELL_SIZE / 2, offset)
-    ctx.lineTo(PADDING + CELL_SIZE / 2 + (BOARD_SIZE - 1) * CELL_SIZE, offset)
-    
-    // 纵线
-    ctx.moveTo(offset, PADDING + CELL_SIZE / 2)
-    ctx.lineTo(offset, PADDING + CELL_SIZE / 2 + (BOARD_SIZE - 1) * CELL_SIZE)
-
-    // 绘制数字坐标 (右侧，从上到下 15-1)
-    ctx.fillText(
-      15 - i, 
-      PADDING + CELL_SIZE / 2 + (BOARD_SIZE - 1) * CELL_SIZE + 20, 
-      offset
-    )
-
-    // 绘制字母坐标 (下方，从左到右 A-O)
-    const label = String.fromCharCode(65 + i) // A, B, C...
-    ctx.fillText(
-      label, 
-      offset, 
-      PADDING + CELL_SIZE / 2 + (BOARD_SIZE - 1) * CELL_SIZE + 20
-    )
+  for (let i = 1; i < BOARD_SIZE - 1; i++) {
+    const pos = gridStart + i * CELL_SIZE
+    ctx.moveTo(gridStart, pos)
+    ctx.lineTo(gridEnd, pos)
+    ctx.moveTo(pos, gridStart)
+    ctx.lineTo(pos, gridEnd)
   }
   ctx.stroke()
 
-  // 绘制星位 (4,4), (12,4), (4,12), (12,12), (8,8)
-  const stars = [3, 7, 11]
-  ctx.fillStyle = '#000'
-  stars.forEach(r => {
-    stars.forEach(c => {
-      if ((r === 7 && c !== 7) || (c === 7 && r !== 7)) return // 仅中心和四个角
-      if (r === 7 && c === 7) {
-         // 中心
-      } else if (![3, 11].includes(r) || ![3, 11].includes(c)) {
-          return
-      }
-      
-      ctx.beginPath()
-      ctx.arc(
-        PADDING + CELL_SIZE / 2 + c * CELL_SIZE,
-        PADDING + CELL_SIZE / 2 + r * CELL_SIZE,
-        3, 0, Math.PI * 2
-      )
-      ctx.fill()
-    })
+  // Coordinates: Left (15-1) and Bottom (A-O)
+  ctx.fillStyle = colors.coord
+  ctx.font = '600 12px "Inter", "PingFang SC", system-ui, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+
+  for (let i = 0; i < BOARD_SIZE; i++) {
+    const pos = gridStart + i * CELL_SIZE
+    // Left vertical numbers 15 -> 1
+    ctx.fillText(String(BOARD_SIZE - i), 16, pos)
+    // Bottom horizontal letters A -> O
+    ctx.fillText(String.fromCharCode(65 + i), pos, LOGICAL_SIZE - 16)
+  }
+
+  // Star points (Tengen + 4 corners)
+  const starPoints = [
+    [3, 3], [3, 11],
+    [7, 7],
+    [11, 3], [11, 11]
+  ]
+  ctx.fillStyle = colors.line
+  starPoints.forEach(([r, c]) => {
+    ctx.beginPath()
+    ctx.arc(gridStart + c * CELL_SIZE, gridStart + r * CELL_SIZE, 3.6, 0, Math.PI * 2)
+    ctx.fill()
   })
 
-  // 绘制棋子
-  props.state.stones.forEach((stone, index) => {
-    const x = PADDING + CELL_SIZE / 2 + (stone.x - 1) * CELL_SIZE
-    const y = PADDING + CELL_SIZE / 2 + (BOARD_SIZE - stone.y) * CELL_SIZE
-    
-    // 阴影
-    ctx.beginPath()
-    ctx.arc(x + 2, y + 2, CELL_SIZE / 2 - 2, 0, Math.PI * 2)
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'
-    ctx.fill()
+  const stoneRadius = CELL_SIZE * 0.46
+  const stones = props.state?.stones || []
 
-    // 棋子主体
-    const gradient = ctx.createRadialGradient(x - 5, y - 5, 2, x, y, CELL_SIZE / 2)
-    if (stone.color === 'black') {
-      gradient.addColorStop(0, '#666')
-      gradient.addColorStop(1, '#000')
-    } else {
-      gradient.addColorStop(0, '#fff')
-      gradient.addColorStop(1, '#ccc')
+  // Draw hover ghost stone in interactive mode
+  if (props.interactive && hoverCoord.value) {
+    const { x: hx, y: hy } = hoverCoord.value
+    const occupied = stones.some(s => s.x === hx && s.y === hy)
+    if (!occupied) {
+      const px = gridStart + (hx - 1) * CELL_SIZE
+      const py = gridStart + (BOARD_SIZE - hy) * CELL_SIZE
+      drawStone(px, py, props.nextColor, stoneRadius, 0.45)
+
+      ctx.save()
+      ctx.beginPath()
+      ctx.arc(px, py, stoneRadius + 1.5, 0, Math.PI * 2)
+      ctx.strokeStyle = 'rgba(192, 72, 62, 0.55)'
+      ctx.lineWidth = 1.4
+      ctx.stroke()
+      ctx.restore()
     }
-    
-    ctx.beginPath()
-    ctx.arc(x, y, CELL_SIZE / 2 - 2, 0, Math.PI * 2)
-    ctx.fillStyle = gradient
-    ctx.fill()
+  }
 
-    // 绘制序号
-    ctx.fillStyle = stone.color === 'black' ? '#fff' : '#000'
-    ctx.font = 'bold 14px Arial'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(index + 1, x, y)
+  // Draw stones
+  stones.forEach((stone, index) => {
+    const x = gridStart + (stone.x - 1) * CELL_SIZE
+    const y = gridStart + (BOARD_SIZE - stone.y) * CELL_SIZE
+    const isLast = index === stones.length - 1
 
-    // 标记最后一手
-    if (index === props.state.stones.length - 1) {
-      ctx.strokeStyle = 'red'
-      ctx.lineWidth = 2
-      ctx.strokeRect(x - CELL_SIZE/2 + 5, y - CELL_SIZE/2 + 5, CELL_SIZE - 10, CELL_SIZE - 10)
+    drawStone(x, y, stone.color, stoneRadius, 1)
+
+    if (props.showNumbers) {
+      const num = index + 1
+      const fontSize = num >= 100 ? 10.5 : num >= 10 ? 12 : 13
+      ctx.font = `700 ${fontSize}px "Inter", system-ui, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+
+      if (isLast) {
+        ctx.fillStyle = stone.color === 'black' ? '#ff7b72' : '#c0483e'
+      } else {
+        ctx.fillStyle = stone.color === 'black' ? '#f3f1ea' : '#1f2421'
+      }
+      ctx.fillText(String(num), x, y + 0.5)
+    }
+
+    // Refined last-move accent ring
+    if (isLast) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.arc(x, y, stoneRadius - 2.2, 0, Math.PI * 2)
+      ctx.strokeStyle = stone.color === 'black' ? 'rgba(255, 123, 114, 0.88)' : 'rgba(192, 72, 62, 0.85)'
+      ctx.lineWidth = 1.7
+      ctx.stroke()
+      ctx.restore()
     }
   })
 }
 
 const resizeCanvas = () => {
-  if (!containerRef.value) return
-  const size = Math.min(containerRef.value.clientWidth, containerRef.value.clientHeight) || 600
-  canvasRef.value.width = size
-  canvasRef.value.height = size
-  // 根据实际大小缩放 context
-  const scale = size / (CELL_SIZE * BOARD_SIZE + PADDING * 2)
-  canvasRef.value.dataset.scale = scale // 存储缩放比例供点击逻辑使用
+  if (!containerRef.value || !canvasRef.value) return
+  const rect = containerRef.value.getBoundingClientRect()
+  const cssSize = Math.floor(Math.min(rect.width, rect.height))
+  if (cssSize <= 20) return
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 3)
+  currentCssSize = cssSize
+
+  canvasRef.value.style.width = `${cssSize}px`
+  canvasRef.value.style.height = `${cssSize}px`
+  canvasRef.value.width = Math.round(cssSize * dpr)
+  canvasRef.value.height = Math.round(cssSize * dpr)
+
+  const scale = (cssSize / LOGICAL_SIZE) * dpr
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
   drawBoard()
 }
 
-const handleCanvasClick = (event) => {
-  if (!props.interactive) return
-  
+const getBoardCoordFromEvent = (event) => {
+  if (!canvasRef.value) return null
   const rect = canvasRef.value.getBoundingClientRect()
-  const scale = parseFloat(canvasRef.value.dataset.scale) || 1
+  if (!rect.width) return null
+
+  const scale = rect.width / LOGICAL_SIZE
   const x = (event.clientX - rect.left) / scale
   const y = (event.clientY - rect.top) / scale
-  
-  // 反查棋盘坐标
-  const boardX = Math.round((x - PADDING - CELL_SIZE / 2) / CELL_SIZE) + 1
-  const boardY = BOARD_SIZE - Math.round((y - PADDING - CELL_SIZE / 2) / CELL_SIZE)
-  
-  if (boardX >= 1 && boardX <= 15 && boardY >= 1 && boardY <= 15) {
-    emit('place-stone', { x: boardX, y: boardY })
+
+  const boardX = Math.round((x - PADDING) / CELL_SIZE) + 1
+  const boardY = BOARD_SIZE - Math.round((y - PADDING) / CELL_SIZE)
+
+  if (boardX >= 1 && boardX <= BOARD_SIZE && boardY >= 1 && boardY <= BOARD_SIZE) {
+    return { x: boardX, y: boardY }
   }
+  return null
+}
+
+const handleCanvasClick = (event) => {
+  if (!props.interactive) return
+  const coord = getBoardCoordFromEvent(event)
+  if (coord) {
+    emit('place-stone', coord)
+  }
+}
+
+const handleMouseMove = (event) => {
+  if (!props.interactive) return
+  const coord = getBoardCoordFromEvent(event)
+  const prev = hoverCoord.value
+  if (coord?.x !== prev?.x || coord?.y !== prev?.y) {
+    hoverCoord.value = coord
+    drawBoard()
+  }
+}
+
+const handleMouseLeave = () => {
+  if (!props.interactive || !hoverCoord.value) return
+  hoverCoord.value = null
+  drawBoard()
 }
 
 const handleContextMenu = (event) => {
@@ -176,24 +325,48 @@ const handleContextMenu = (event) => {
 
 onMounted(() => {
   ctx = canvasRef.value.getContext('2d')
+
+  resizeObserver = new ResizeObserver(() => {
+    resizeCanvas()
+  })
+  if (containerRef.value) {
+    resizeObserver.observe(containerRef.value)
+  }
+
+  themeObserver = new MutationObserver(() => {
+    drawBoard()
+  })
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme']
+  })
+
   window.addEventListener('resize', resizeCanvas)
   resizeCanvas()
 })
 
 onUnmounted(() => {
+  if (resizeObserver) resizeObserver.disconnect()
+  if (themeObserver) themeObserver.disconnect()
   window.removeEventListener('resize', resizeCanvas)
 })
 
 watch(() => props.state, drawBoard, { deep: true })
+watch(() => props.showNumbers, drawBoard)
+watch(() => props.nextColor, drawBoard)
+
+defineExpose({ resizeCanvas })
 </script>
 
 <template>
-  <div ref="containerRef" class="w-full aspect-square flex items-center justify-center p-4">
-    <canvas 
-      ref="canvasRef" 
-      class="shadow-2xl rounded-sm"
+  <div ref="containerRef" class="w-full h-full min-w-0 min-h-0 flex items-center justify-center select-none">
+    <canvas
+      ref="canvasRef"
+      class="rounded-xl shadow-board ring-1 ring-base-content/15 transition-shadow duration-300"
       :class="{ 'cursor-pointer': interactive }"
       @click="handleCanvasClick"
+      @mousemove="handleMouseMove"
+      @mouseleave="handleMouseLeave"
       @contextmenu="handleContextMenu"
     ></canvas>
   </div>
@@ -201,6 +374,7 @@ watch(() => props.state, drawBoard, { deep: true })
 
 <style scoped>
 canvas {
-  image-rendering: auto;
+  display: block;
+  touch-action: manipulation;
 }
 </style>
